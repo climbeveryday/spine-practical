@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spine TherEx — Training Game</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap');
+
+:root {
+  --bg: #0a0c10;
+  --panel: #0f1219;
+  --card: #141922;
+  --border: #1d2535;
+  --border2: #253045;
+  --txt: #e8edf8;
+  --muted: #4a5878;
+  --dim: #2a3550;
+  --blue: #4f8fff;
+  --cyan: #00e5ff;
+  --green: #00ff9d;
+  --red: #ff4d6d;
+  --yellow: #ffcc00;
+  --orange: #ff8c42;
+  --purple: #b06cff;
+  --iso-c: #b06cff;
+  --stab-c: #00ff9d;
+  --str-c: #ff4d6d;
+  --rom-c: #4f8fff;
+  --stretch-c: #ff8c42;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Syne', sans-serif;
+  background: var(--bg);
+  color: var(--txt);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* scanline overlay */
+body::after {
+  content: '';
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+  pointer-events: none; z-index: 9999;
+}
+
+/* ── SCREEN SYSTEM ── */
+.screen { display: none; min-height: 100vh; }
+.screen.active { display: flex; flex-direction: column; }
+
+/* ══════════════════════════════════
+   HOME SCREEN
+══════════════════════════════════ */
+#home {
+  align-items: center; justify-content: center;
+  padding: 30px 20px;
+  background: radial-gradient(ellipse at 50% 0%, #0d1a35 0%, var(--bg) 65%);
+}
+
+.home-badge {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.65rem; letter-spacing: 4px;
+  color: var(--cyan); text-transform: uppercase;
+  border: 1px solid rgba(0,229,255,0.3);
+  padding: 5px 14px; border-radius: 20px;
+  margin-bottom: 20px;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.6} }
+
+.home-title {
+  font-family: 'Bebas Neue', cursive;
+  font-size: clamp(3rem, 10vw, 5.5rem);
+  line-height: 0.9;
+  text-align: center;
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+  background: linear-gradient(135deg, #fff 0%, #4f8fff 50%, #00e5ff 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.home-sub {
+  font-size: 0.85rem; color: var(--muted);
+  text-align: center; margin-bottom: 40px;
+  font-family: 'DM Mono', monospace; letter-spacing: 1px;
+}
+
+.xp-bar-wrap {
+  width: 100%; max-width: 360px;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 8px; padding: 14px 18px; margin-bottom: 36px;
+  text-align: center;
+}
+.xp-label { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--muted); letter-spacing: 2px; margin-bottom: 8px; }
+.xp-bar { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+.xp-fill { height: 100%; background: linear-gradient(90deg, var(--blue), var(--cyan)); border-radius: 4px; transition: width 0.5s; }
+.xp-nums { display: flex; justify-content: space-between; margin-top: 6px; font-family: 'DM Mono', monospace; font-size: 0.7rem; color: var(--cyan); }
+
+.mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 500px; }
+
+.mode-btn {
+  background: var(--panel); border: 1px solid var(--border2);
+  border-radius: 14px; padding: 20px 16px;
+  cursor: pointer; text-align: center;
+  transition: all 0.2s; position: relative; overflow: hidden;
+}
+.mode-btn::before {
+  content: ''; position: absolute; inset: 0;
+  opacity: 0; transition: opacity 0.2s;
+}
+.mode-btn:hover { transform: translateY(-3px); border-color: var(--accent-c); }
+.mode-btn:hover::before { opacity: 1; }
+
+.mode-btn.m1 { --accent-c: var(--cyan); }
+.mode-btn.m1::before { background: radial-gradient(at top left, rgba(0,229,255,0.08), transparent 60%); }
+.mode-btn.m2 { --accent-c: var(--green); }
+.mode-btn.m2::before { background: radial-gradient(at top left, rgba(0,255,157,0.08), transparent 60%); }
+.mode-btn.m3 { --accent-c: var(--orange); }
+.mode-btn.m3::before { background: radial-gradient(at top left, rgba(255,140,66,0.08), transparent 60%); }
+.mode-btn.m4 { --accent-c: var(--yellow); }
+.mode-btn.m4::before { background: radial-gradient(at top left, rgba(255,204,0,0.08), transparent 60%); }
+.mode-btn.m5 { --accent-c: var(--purple); grid-column: 1/-1; }
+.mode-btn.m5::before { background: radial-gradient(at top left, rgba(176,108,255,0.08), transparent 60%); }
+
+.mode-icon { font-size: 2rem; margin-bottom: 8px; }
+.mode-name { font-size: 0.9rem; font-weight: 800; color: var(--txt); }
+.mode-desc { font-size: 0.7rem; color: var(--muted); margin-top: 4px; font-family: 'DM Mono', monospace; }
+
+/* ══════════════════════════════════
+   SHARED GAME UI
+══════════════════════════════════ */
+.game-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 18px;
+  background: var(--panel); border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 50;
+}
+.back-btn {
+  background: none; border: 1px solid var(--border2);
+  color: var(--muted); padding: 6px 12px; border-radius: 8px;
+  cursor: pointer; font-family: 'DM Mono', monospace; font-size: 0.7rem;
+  transition: all 0.15s;
+}
+.back-btn:hover { color: var(--txt); border-color: var(--txt); }
+.game-title-bar { flex: 1; font-weight: 800; font-size: 0.9rem; }
+.score-chip {
+  font-family: 'DM Mono', monospace; font-size: 0.75rem;
+  color: var(--cyan); background: rgba(0,229,255,0.1);
+  border: 1px solid rgba(0,229,255,0.3);
+  padding: 5px 12px; border-radius: 20px;
+}
+
+.game-body { flex: 1; padding: 20px 18px; max-width: 700px; margin: 0 auto; width: 100%; }
+
+/* ── FEEDBACK OVERLAY ── */
+.feedback-flash {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none; opacity: 0; transition: opacity 0.15s;
+}
+.feedback-flash.show { opacity: 1; }
+.feedback-flash.correct { background: rgba(0,255,157,0.07); }
+.feedback-flash.wrong { background: rgba(255,77,109,0.07); }
+.feedback-big {
+  font-family: 'Bebas Neue', cursive;
+  font-size: 6rem; letter-spacing: 4px;
+  pointer-events: none;
+}
+.feedback-flash.correct .feedback-big { color: var(--green); }
+.feedback-flash.wrong .feedback-big { color: var(--red); }
+
+/* ══════════════════════════════════
+   MODE 1: RAPID FIRE QUIZ
+══════════════════════════════════ */
+.timer-ring-wrap { display: flex; justify-content: center; margin-bottom: 16px; }
+.timer-ring { position: relative; width: 70px; height: 70px; }
+.timer-ring svg { transform: rotate(-90deg); }
+.timer-ring circle { fill: none; stroke-width: 5; }
+.timer-ring .bg { stroke: var(--border2); }
+.timer-ring .fg { stroke: var(--cyan); stroke-dasharray: 188; stroke-dashoffset: 0; transition: stroke-dashoffset 0.1s linear, stroke 0.3s; stroke-linecap: round; }
+.timer-num {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Bebas Neue', cursive; font-size: 1.6rem;
+  color: var(--cyan);
+}
+
+.progress-dots { display: flex; gap: 4px; justify-content: center; margin-bottom: 16px; flex-wrap: wrap; }
+.pdot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); transition: all 0.2s; }
+.pdot.done-right { background: var(--green); }
+.pdot.done-wrong { background: var(--red); }
+.pdot.current { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+
+.qbox {
+  background: var(--card); border: 1px solid var(--border2);
+  border-radius: 16px; padding: 22px; margin-bottom: 16px;
+  animation: slideUp 0.25s ease;
+}
+@keyframes slideUp { from{transform:translateY(10px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+.q-category {
+  font-family: 'DM Mono', monospace; font-size: 0.62rem;
+  letter-spacing: 2px; text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.q-text { font-size: 1rem; font-weight: 700; line-height: 1.5; }
+
+.opts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media(max-width:480px){ .opts-grid { grid-template-columns: 1fr; } }
+
+.opt-btn {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 12px 14px; border-radius: 10px;
+  border: 1px solid var(--border2);
+  background: var(--panel); color: var(--muted);
+  cursor: pointer; font-family: 'Syne', sans-serif;
+  font-size: 0.82rem; font-weight: 600;
+  text-align: left; line-height: 1.4;
+  transition: all 0.15s;
+}
+.opt-btn:hover:not(:disabled) { border-color: var(--blue); color: var(--txt); background: #0c1830; }
+.opt-btn .opt-letter {
+  font-family: 'DM Mono', monospace;
+  font-size: 0.65rem; color: var(--dim); min-width: 16px;
+  font-weight: 500; padding-top: 1px;
+}
+.opt-btn.correct { background: rgba(0,255,157,0.1); border-color: var(--green); color: var(--green); }
+.opt-btn.wrong { background: rgba(255,77,109,0.1); border-color: var(--red); color: var(--red); }
+.opt-btn.reveal { background: rgba(0,255,157,0.06); border-color: rgba(0,255,157,0.4); color: rgba(0,255,157,0.7); }
+
+.exp-box {
+  background: var(--panel); border-left: 3px solid var(--green);
+  border-radius: 0 10px 10px 0; padding: 12px 14px;
+  font-size: 0.82rem; line-height: 1.6; color: #b0c4e8;
+  margin-top: 10px; animation: slideUp 0.2s;
+}
+.next-btn {
+  width: 100%; padding: 14px;
+  background: linear-gradient(135deg, var(--blue), var(--cyan));
+  border: none; border-radius: 10px; color: var(--bg);
+  font-family: 'Bebas Neue', cursive; font-size: 1.2rem;
+  letter-spacing: 2px; cursor: pointer; margin-top: 10px;
+  transition: opacity 0.15s;
+}
+.next-btn:hover { opacity: 0.9; }
+
+/* ══════════════════════════════════
+   MODE 2: CHAIN BUILDER (drag/click)
+══════════════════════════════════ */
+.chain-prompt {
+  background: var(--card); border: 1px solid var(--border2);
+  border-radius: 14px; padding: 18px; margin-bottom: 16px;
+  text-align: center;
+}
+.chain-prompt-label { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--muted); letter-spacing: 2px; margin-bottom: 6px; }
+.chain-prompt-q { font-size: 1rem; font-weight: 700; }
+
+.chain-slots {
+  display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px;
+}
+.chain-slot {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--panel); border: 2px dashed var(--border2);
+  border-radius: 10px; padding: 12px 14px; min-height: 52px;
+  transition: all 0.2s; cursor: pointer;
+}
+.chain-slot.filled { border-style: solid; border-color: var(--blue); background: #0c1830; }
+.chain-slot.correct-slot { border-color: var(--green); background: rgba(0,255,157,0.06); }
+.chain-slot.wrong-slot { border-color: var(--red); background: rgba(255,77,109,0.06); }
+.chain-slot .slot-num {
+  font-family: 'Bebas Neue', cursive; font-size: 1.3rem;
+  color: var(--dim); min-width: 22px; text-align: center;
+}
+.chain-slot .slot-arrow { color: var(--muted); font-size: 0.9rem; }
+.slot-text { font-size: 0.83rem; font-weight: 600; color: var(--txt); }
+
+.options-pool {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;
+}
+.pool-item {
+  padding: 8px 14px; border-radius: 8px;
+  border: 1px solid var(--border2); background: var(--card);
+  color: var(--txt); cursor: pointer; font-size: 0.8rem; font-weight: 600;
+  transition: all 0.15s;
+}
+.pool-item:hover { border-color: var(--blue); color: var(--blue); }
+.pool-item.selected { opacity: 0.4; pointer-events: none; }
+
+.check-btn {
+  width: 100%; padding: 13px;
+  background: var(--panel); border: 2px solid var(--yellow);
+  border-radius: 10px; color: var(--yellow);
+  font-family: 'Bebas Neue', cursive; font-size: 1.1rem;
+  letter-spacing: 2px; cursor: pointer; transition: all 0.15s;
+}
+.check-btn:hover { background: rgba(255,204,0,0.1); }
+
+/* ══════════════════════════════════
+   MODE 3: FITT MATCHER
+══════════════════════════════════ */
+.match-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 8px; margin-bottom: 16px;
+}
+.match-card {
+  background: var(--card); border: 2px solid var(--border2);
+  border-radius: 12px; padding: 14px;
+  cursor: pointer; text-align: center; font-size: 0.82rem;
+  font-weight: 700; line-height: 1.4;
+  transition: all 0.2s; min-height: 70px;
+  display: flex; align-items: center; justify-content: center;
+}
+.match-card:hover { border-color: var(--blue); }
+.match-card.selected { border-color: var(--cyan); background: rgba(0,229,255,0.08); color: var(--cyan); }
+.match-card.matched { border-color: var(--green); background: rgba(0,255,157,0.08); color: var(--green); pointer-events: none; }
+.match-card.wrong-shake { animation: shake 0.4s; border-color: var(--red); }
+@keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
+
+.match-info { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--muted); letter-spacing: 1px; margin-bottom: 12px; text-align: center; }
+
+/* ══════════════════════════════════
+   MODE 4: ERROR HUNTER
+══════════════════════════════════ */
+.error-scenario {
+  background: var(--card); border: 1px solid var(--border2);
+  border-radius: 14px; padding: 20px; margin-bottom: 14px;
+}
+.error-ex-name {
+  font-family: 'Bebas Neue', cursive; font-size: 1.4rem;
+  letter-spacing: 1px; margin-bottom: 4px;
+}
+.error-scenario-text {
+  font-size: 0.88rem; color: #b0c4e8; line-height: 1.6;
+  margin-bottom: 14px; padding: 12px;
+  background: var(--panel); border-radius: 8px;
+  border-left: 3px solid var(--orange);
+}
+.error-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media(max-width:480px){.error-choices{grid-template-columns:1fr}}
+.error-opt {
+  padding: 11px 13px; border-radius: 9px;
+  border: 1px solid var(--border2); background: var(--panel);
+  color: var(--muted); cursor: pointer; font-size: 0.8rem;
+  font-weight: 600; text-align: left; line-height: 1.4;
+  transition: all 0.15s;
+}
+.error-opt:hover:not(:disabled) { border-color: var(--orange); color: var(--txt); }
+.error-opt.correct { border-color: var(--green); background: rgba(0,255,157,0.08); color: var(--green); }
+.error-opt.wrong { border-color: var(--red); background: rgba(255,77,109,0.08); color: var(--red); }
+.error-opt.reveal { border-color: rgba(0,255,157,0.4); color: rgba(0,255,157,0.6); background: rgba(0,255,157,0.04); }
+
+/* ══════════════════════════════════
+   MODE 5: FULL DRILL (BOSS MODE)
+══════════════════════════════════ */
+.drill-card {
+  background: var(--card); border: 1px solid var(--border2);
+  border-radius: 16px; padding: 22px; margin-bottom: 12px;
+  animation: slideUp 0.2s;
+}
+.drill-stage {
+  font-family: 'DM Mono', monospace; font-size: 0.6rem;
+  letter-spacing: 3px; color: var(--purple); text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.drill-ex { font-family: 'Bebas Neue', cursive; font-size: 1.8rem; letter-spacing: 1px; margin-bottom: 14px; }
+.drill-prompt { font-size: 0.9rem; font-weight: 700; color: #c0d0ee; margin-bottom: 14px; }
+
+.drill-input-area { display: flex; gap: 8px; margin-bottom: 10px; }
+.drill-input {
+  flex: 1; background: var(--panel); border: 1px solid var(--border2);
+  color: var(--txt); padding: 10px 14px; border-radius: 8px;
+  font-family: 'Syne', sans-serif; font-size: 0.85rem;
+  outline: none; transition: border-color 0.15s;
+}
+.drill-input:focus { border-color: var(--blue); }
+.drill-submit {
+  padding: 10px 18px; background: var(--blue); border: none;
+  border-radius: 8px; color: white; cursor: pointer;
+  font-family: 'Bebas Neue', cursive; font-size: 1rem; letter-spacing: 1px;
+  transition: opacity 0.15s;
+}
+.drill-submit:hover { opacity: 0.85; }
+
+.drill-reveal-btn {
+  padding: 8px 14px; border-radius: 7px;
+  background: none; border: 1px solid var(--muted);
+  color: var(--muted); cursor: pointer; font-size: 0.75rem;
+  font-family: 'DM Mono', monospace; transition: all 0.15s;
+}
+.drill-reveal-btn:hover { color: var(--txt); border-color: var(--txt); }
+
+.drill-answer {
+  background: var(--panel); border-radius: 8px;
+  padding: 12px 14px; font-size: 0.83rem; line-height: 1.6;
+  color: var(--txt); margin-top: 8px; display: none;
+  border-left: 3px solid var(--purple);
+  animation: slideUp 0.2s;
+}
+
+.drill-self-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.drill-self-btn {
+  padding: 11px; border-radius: 8px; border: none;
+  cursor: pointer; font-family: 'Bebas Neue', cursive;
+  font-size: 1rem; letter-spacing: 1px; transition: opacity 0.15s;
+}
+.drill-self-btn.got-it { background: var(--green); color: var(--bg); }
+.drill-self-btn.missed { background: var(--red); color: white; }
+.drill-self-btn:hover { opacity: 0.85; }
+
+/* ══════════════════════════════════
+   RESULTS SCREEN
+══════════════════════════════════ */
+#results {
+  align-items: center; justify-content: center; padding: 30px 20px;
+  background: radial-gradient(ellipse at 50% 30%, #0d2050 0%, var(--bg) 65%);
+}
+.result-icon { font-size: 4rem; margin-bottom: 10px; animation: bounce 0.5s; }
+@keyframes bounce { 0%,100%{transform:scale(1)} 50%{transform:scale(1.2)} }
+.result-title { font-family: 'Bebas Neue', cursive; font-size: 3rem; letter-spacing: 3px; color: var(--cyan); text-align: center; }
+.result-score { font-family: 'Bebas Neue', cursive; font-size: 5rem; color: white; text-align: center; }
+.result-grade { font-size: 1rem; color: var(--muted); text-align: center; font-family: 'DM Mono', monospace; letter-spacing: 2px; margin-bottom: 20px; }
+
+.result-breakdown {
+  width: 100%; max-width: 380px;
+  background: var(--panel); border: 1px solid var(--border2);
+  border-radius: 14px; padding: 18px; margin-bottom: 24px;
+}
+.rbd-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.83rem; }
+.rbd-row:last-child { border-bottom: none; }
+.rbd-label { color: var(--muted); }
+.rbd-val { font-family: 'DM Mono', monospace; color: var(--txt); }
+
+.result-btns { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 380px; }
+.rbtn {
+  padding: 14px; border-radius: 10px; cursor: pointer;
+  font-family: 'Bebas Neue', cursive; font-size: 1.1rem; letter-spacing: 2px;
+  border: none; transition: opacity 0.15s;
+}
+.rbtn:hover { opacity: 0.85; }
+.rbtn-primary { background: linear-gradient(135deg, var(--blue), var(--cyan)); color: var(--bg); }
+.rbtn-secondary { background: var(--panel); border: 1px solid var(--border2); color: var(--txt); }
+
+/* ══════════════════════════════════
+   MISC
+══════════════════════════════════ */
+.streak-badge {
+  position: fixed; top: 70px; right: 14px; z-index: 100;
+  background: var(--panel); border: 1px solid var(--yellow);
+  border-radius: 10px; padding: 8px 12px;
+  font-family: 'DM Mono', monospace; font-size: 0.75rem;
+  color: var(--yellow); display: none;
+  animation: slideUp 0.3s;
+}
+
+.combo-popup {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  z-index: 150; text-align: center; pointer-events: none;
+  opacity: 0; transition: opacity 0.3s;
+}
+.combo-popup.show { opacity: 1; animation: comboPop 1s forwards; }
+@keyframes comboPop { 0%{transform:translate(-50%,-55%) scale(0.8);opacity:1} 70%{transform:translate(-50%,-50%) scale(1.1);opacity:1} 100%{transform:translate(-50%,-40%) scale(1);opacity:0} }
+.combo-text { font-family: 'Bebas Neue', cursive; font-size: 3rem; letter-spacing: 4px; color: var(--yellow); text-shadow: 0 0 30px var(--yellow); }
+
+</style>
+</head>
+<body>
+
+<!-- FEEDBACK FLASH -->
+<div class="feedback-flash" id="flash">
+  <div class="feedback-big" id="flash-text"></div>
+</div>
+
+<!-- COMBO POPUP -->
+<div class="combo-popup" id="combo-popup">
+  <div class="combo-text" id="combo-text"></div>
+</div>
+
+<!-- STREAK BADGE -->
+<div class="streak-badge" id="streak-badge">🔥 <span id="streak-num">0</span> STREAK</div>
+
+<!-- ══════════════════════════════
+  HOME
+══════════════════════════════ -->
+<div class="screen active" id="home">
+  <div class="home-badge">PTT 104 · SPINE THEREX</div>
+  <div class="home-title">TRAINING<br>GROUND</div>
+  <div class="home-sub">BUILD YOUR MUSCLE MEMORY · CRUSH THE PRACTICAL</div>
+
+  <div class="xp-bar-wrap">
+    <div class="xp-label">TOTAL XP · LEVEL <span id="level-disp">1</span></div>
+    <div class="xp-bar"><div class="xp-fill" id="xp-fill" style="width:0%"></div></div>
+    <div class="xp-nums"><span id="xp-cur">0</span><span id="xp-next">100 XP</span></div>
+  </div>
+
+  <div class="mode-grid">
+    <div class="mode-btn m1" onclick="startRapidFire()">
+      <div class="mode-icon">⚡</div>
+      <div class="mode-name">Rapid Fire</div>
+      <div class="mode-desc">20 timed Q's<br>beat the clock</div>
+    </div>
+    <div class="mode-btn m2" onclick="startChainBuilder()">
+      <div class="mode-icon">🔗</div>
+      <div class="mode-name">Chain Builder</div>
+      <div class="mode-desc">order the<br>progressions</div>
+    </div>
+    <div class="mode-btn m3" onclick="startFITTMatcher()">
+      <div class="mode-icon">🎯</div>
+      <div class="mode-name">FITT Matcher</div>
+      <div class="mode-desc">match exercises<br>to their FITT</div>
+    </div>
+    <div class="mode-btn m4" onclick="startErrorHunter()">
+      <div class="mode-icon">🔍</div>
+      <div class="mode-name">Error Hunter</div>
+      <div class="mode-desc">spot the<br>common error</div>
+    </div>
+    <div class="mode-btn m5" onclick="startBossMode()">
+      <div class="mode-icon">💀</div>
+      <div class="mode-name">BOSS MODE — Full Drill</div>
+      <div class="mode-desc">purpose · start pos · procedure · errors · progression · FITT for every exercise</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+  RAPID FIRE SCREEN
+══════════════════════════════ -->
+<div class="screen" id="screen-rf">
+  <div class="game-header">
+    <button class="back-btn" onclick="goHome()">← HOME</button>
+    <div class="game-title-bar">⚡ RAPID FIRE</div>
+    <div class="score-chip">🏆 <span id="rf-score">0</span></div>
+  </div>
+  <div class="game-body">
+    <div class="timer-ring-wrap">
+      <div class="timer-ring">
+        <svg width="70" height="70" viewBox="0 0 70 70">
+          <circle class="bg" cx="35" cy="35" r="30"/>
+          <circle class="fg" id="timer-fg" cx="35" cy="35" r="30"/>
+        </svg>
+        <div class="timer-num" id="timer-num">15</div>
+      </div>
+    </div>
+    <div class="progress-dots" id="rf-dots"></div>
+    <div id="rf-question-area"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+  CHAIN BUILDER SCREEN
+══════════════════════════════ -->
+<div class="screen" id="screen-chain">
+  <div class="game-header">
+    <button class="back-btn" onclick="goHome()">← HOME</button>
+    <div class="game-title-bar">🔗 CHAIN BUILDER</div>
+    <div class="score-chip">🏆 <span id="chain-score">0</span></div>
+  </div>
+  <div class="game-body" id="chain-body"></div>
+</div>
+
+<!-- ══════════════════════════════
+  FITT MATCHER SCREEN
+══════════════════════════════ -->
+<div class="screen" id="screen-fitt">
+  <div class="game-header">
+    <button class="back-btn" onclick="goHome()">← HOME</button>
+    <div class="game-title-bar">🎯 FITT MATCHER</div>
+    <div class="score-chip">🏆 <span id="fitt-score">0</span></div>
+  </div>
+  <div class="game-body" id="fitt-body"></div>
+</div>
+
+<!-- ══════════════════════════════
+  ERROR HUNTER SCREEN
+══════════════════════════════ -->
+<div class="screen" id="screen-error">
+  <div class="game-header">
+    <button class="back-btn" onclick="goHome()">← HOME</button>
+    <div class="game-title-bar">🔍 ERROR HUNTER</div>
+    <div class="score-chip">🏆 <span id="error-score">0</span></div>
+  </div>
+  <div class="game-body" id="error-body"></div>
+</div>
+
+<!-- ══════════════════════════════
+  BOSS MODE SCREEN
+══════════════════════════════ -->
+<div class="screen" id="screen-boss">
+  <div class="game-header">
+    <button class="back-btn" onclick="goHome()">← HOME</button>
+    <div class="game-title-bar">💀 BOSS MODE</div>
+    <div class="score-chip">✅ <span id="boss-score">0</span> / <span id="boss-total">0</span></div>
+  </div>
+  <div class="game-body" id="boss-body"></div>
+</div>
+
+<!-- ══════════════════════════════
+  RESULTS SCREEN
+══════════════════════════════ -->
+<div class="screen" id="results">
+  <div class="result-icon" id="res-icon">🏆</div>
+  <div class="result-title">SESSION COMPLETE</div>
+  <div class="result-score" id="res-score">0/0</div>
+  <div class="result-grade" id="res-grade">KEEP GOING</div>
+  <div class="result-breakdown">
+    <div class="rbd-row"><span class="rbd-label">CORRECT</span><span class="rbd-val" id="res-correct">0</span></div>
+    <div class="rbd-row"><span class="rbd-label">WRONG</span><span class="rbd-val" id="res-wrong">0</span></div>
+    <div class="rbd-row"><span class="rbd-label">ACCURACY</span><span class="rbd-val" id="res-acc">0%</span></div>
+    <div class="rbd-row"><span class="rbd-label">XP EARNED</span><span class="rbd-val" id="res-xp" style="color:var(--cyan)">+0</span></div>
+  </div>
+  <div class="result-btns">
+    <button class="rbtn rbtn-primary" id="res-replay">PLAY AGAIN</button>
+    <button class="rbtn rbtn-secondary" onclick="goHome()">← BACK TO HOME</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════════════
+const EX = {
+  dnf_iso: {
+    name:"Supine DNF Activation",
+    type:"iso", cat:"Cervical Flexors",
+    purpose:"Improve muscular activation of the deep neck flexors (DNF)",
+    start:"Supine. Folded towel under occiput if significant forward head posture.",
+    procedure:"Slow, controlled cervical retraction (double chin). Hold. Return.",
+    errors:["Excessive SCM activation","Excessive cervical flexion","Lifting head off table"],
+    fitt:"Hourly · 1 set × 10 reps × 10 sec",
+    freq:"Hourly", time:"1 set × 10 reps × 10 sec", etype:"Isometric",
+    next:"Supine DNF with Limb Loading"
+  },
+  dnf_limb: {
+    name:"Supine DNF with Limb Loading",
+    type:"stab", cat:"Cervical Flexors (Slide 68)",
+    purpose:"Improve strength and endurance of cervical spine stabilizing musculature",
+    start:"Supine, arms relaxed at sides",
+    procedure:"Cervical retraction → R shoulder flexion → return → L shoulder flex → return = 1 rep. Maintain iso throughout.",
+    errors:["Excessive SCM activation","Lifting head off surface","Loss of neutral spine","Shoulder shrugging"],
+    fitt:"Daily · 2 sets × 10 reps",
+    freq:"Daily", time:"2 sets × 10 reps", etype:"Stabilization",
+    next:"Supine DNF with Head Lift"
+  },
+  quad_iso: {
+    name:"Quad Cerv. Extensor Activation",
+    type:"iso", cat:"Cervical Extensors",
+    purpose:"Improve strength and endurance of cervical extensors",
+    start:"Quadruped — hands under shoulders, knees under hips. Neutral spine.",
+    procedure:"Slow, controlled cervical retraction (double chin). Hold. Return.",
+    errors:["Loss of neutral spinal position","Falling into cervical extension"],
+    fitt:"Hourly · 1 set × 10 reps × 10 sec",
+    freq:"Hourly", time:"1 set × 10 reps × 10 sec", etype:"Isometric",
+    next:"Quad Cerv. Ext. + Alt. UE Lifts"
+  },
+  quad_ue: {
+    name:"Quad Cerv. Ext. + Alt. UE Lifts",
+    type:"stab", cat:"Cervical Extensors (Slide 73)",
+    purpose:"Improve strength and endurance of cervical extensors with limb demand",
+    start:"Quadruped — hands under shoulders, knees under hips. Neutral spine.",
+    procedure:"Cervical retraction → stabilize down arm → lift moving arm to END-RANGE shoulder flexion → return → repeat opposite = 1 rep.",
+    errors:["Excessive cervical extension","Loss of neutral cervical position","Excessive trunk rotation"],
+    fitt:"Daily · 2 sets × 10 reps",
+    freq:"Daily", time:"2 sets × 10 reps", etype:"Stabilization",
+    next:"Prone Rows"
+  },
+  prone_rows: {
+    name:"Prone Rows",
+    type:"stab", cat:"Cervical Extensors",
+    purpose:"Improve strength and endurance of cervical extensors",
+    start:"Prone, forehead on plinth/physioball. Arms hanging at sides of table.",
+    procedure:"Cervical retraction → lift forehead → elbows pull posteriorly toward ceiling until upper arm just beyond parallel with torso. Return.",
+    errors:["Excessive cervical extension","Shoulder shrugging","Shoulder hyperextension (elbows too far back)"],
+    fitt:"Daily · 2 sets × 10 reps",
+    freq:"Daily", time:"2 sets × 10 reps", etype:"Stabilization",
+    next:"Prone T's (Prone Shoulder Horizontal Abduction)"
+  },
+  prone_ts: {
+    name:"Prone T's (Prone Shoulder Horiz. Abd.)",
+    type:"stab", cat:"Cervical Extensors (Slide 78)",
+    purpose:"Improve strength and endurance of cervical extensors",
+    start:"Prone, forehead on plinth. Arms STRAIGHT, ABDUCTED TO 90°, THUMBS UP toward ceiling.",
+    procedure:"Cervical retraction → lift forehead → raise arms ~6 inches posteriorly so thumbs move straight up. Maintain iso cerv. contraction.",
+    errors:["Excessive cervical extension","Shoulder shrugging","Excessive arm lift"],
+    fitt:"Daily · 2 sets × 10 reps",
+    freq:"Daily", time:"2 sets × 10 reps", etype:"Stabilization",
+    next:"Increase sets/reps or add resistance"
+  },
+  swimmers: {
+    name:"Swimmers",
+    type:"str", cat:"Trunk Extensors (Slide 85)",
+    purpose:"Strengthen trunk extensor musculature of the spine",
+    start:"Prone, ARMS EXTENDED OVERHEAD, nose hovering just above plinth. Cervical retraction.",
+    procedure:"Generate trunk tension → SIMULTANEOUSLY lift one arm + CONTRALATERAL leg. Head and chest rise slightly. Repeat opposite = 1 rep.",
+    errors:["Cervical flexion or extension","Trunk rotation","Failure to lift CHEST (this is a TRUNK exercise!)","Not maintaining extended shoulder/hip"],
+    fitt:"3×/wk · 3 sets × 10 reps",
+    freq:"3×/week", time:"3 sets × 10 reps", etype:"Strengthening",
+    next:"Supermans"
+  },
+  supermans: {
+    name:"Supermans",
+    type:"str", cat:"Trunk Extensors (Slide 85)",
+    purpose:"Strengthen trunk extensor musculature of the spine",
+    start:"Prone, ARMS AT SIDES, nose hovering just above plinth. Cervical retraction.",
+    procedure:"Generate trunk tension → SIMULTANEOUSLY lift ALL arms and legs. Thorax rises slightly. Return.",
+    errors:["Cervical flexion or extension","Trunk rotation","Failure to lift chest","Not maintaining extended position"],
+    fitt:"3×/wk · 3 sets × 10 reps",
+    freq:"3×/week", time:"3 sets × 10 reps", etype:"Strengthening",
+    next:"Arms extended overhead, then gym resistance training"
+  },
+  tra_iso: {
+    name:"Supine TrA Activation",
+    type:"iso", cat:"Core / TrA",
+    purpose:"Improve activation and endurance of the TrA in a static position",
+    start:"Supine hook-lying, hands on iliac crests",
+    procedure:"Neutral spine. Draw in lower abdominals (TrA). Maintain steady breathing. Palpate — TrA = FLAT TENSION, IO = BULGE.",
+    errors:["Posterior pelvic tilt","Rib flaring or depression","Rib cage elevation","Abdominal wall BULGING OUT","Breath holding"],
+    fitt:"Hourly · 1 set × 10 reps × 10 sec",
+    freq:"Hourly", time:"1 set × 10 reps × 10 sec", etype:"Isometric",
+    next:"Deadbugs"
+  },
+  quad_le: {
+    name:"Quad Alternating LE Lifts",
+    type:"stab", cat:"Core / TrA",
+    purpose:"Improve activation and endurance of lumbar spine stabilizing musculature",
+    start:"Quadruped — knees under hips, hands under shoulders. Neutral spine.",
+    procedure:"TrA activated. Slowly lift and extend ONE LE to neutral hip (parallel to trunk). Lower. Repeat opposite = 1 rep.",
+    errors:["Loss of neutral spine","Trunk rotation","Excessive weight shift","Breath holding"],
+    fitt:"Daily · 2 sets × 10 reps",
+    freq:"Daily", time:"2 sets × 10 reps", etype:"Stabilization",
+    next:"Birddogs"
+  },
+  birddogs: {
+    name:"Birddogs",
+    type:"stab", cat:"Core / TrA (Slide 100)",
+    purpose:"Improve activation and endurance of lumbar spine stabilizing musculature",
+    start:"Quadruped — knees under hips, hands under shoulders. Neutral spine.",
+    procedure:"TrA activated. SIMULTANEOUSLY lift one UE + CONTRALATERAL LE until parallel to trunk. Lower slowly. Repeat opposite = 1 rep.",
+    errors:["Loss of neutral spine/pelvis","Trunk or pelvic rotation","Excessive weight shift to one side","Failure to lift leg to appropriate level","Breath holding"],
+    fitt:"Daily · 2 sets × 10 reps",
+    freq:"Daily", time:"2 sets × 10 reps", etype:"Stabilization",
+    next:"Deadbugs"
+  },
+  deadbugs: {
+    name:"Deadbugs",
+    type:"str", cat:"Core / TrA (Slide 102)",
+    purpose:"Improve activation and endurance of abdominal wall stabilizing musculature",
+    start:"Supine. HIPS/KNEES AT 90/90. SHOULDERS AT 90° FLEXION (fingers up to ceiling, thumbs toward head).",
+    procedure:"TrA activated. SIMULTANEOUSLY extend one arm overhead + CONTRALATERAL leg down — thumb and heel contact surface at same time. Return. Repeat opposite = 1 rep.",
+    errors:["Anterior or posterior pelvic tilt","Rib flaring or depression","Rib cage elevation","Abdominal wall bulging","Breath holding"],
+    fitt:"3×/wk · 3 sets × 10 reps",
+    freq:"3×/week", time:"3 sets × 10 reps", etype:"Strengthening",
+    next:"Increase hold time"
+  },
+  bridge_double: {
+    name:"Double-Leg Supine Bridge",
+    type:"stab", cat:"Bridges",
+    purpose:"Improve activation and endurance of lumbar/pelvic stabilizing musculature in static position",
+    start:"Supine hook-lying, both feet firmly planted.",
+    procedure:"Generate trunk tension → press through feet → lift hips until EVEN LINE from knee to base of head. Hold. Return.",
+    errors:["Lumbar extension (not neutral)","Non-neutral pelvic position","Hip flexed position","Breath holding"],
+    fitt:"Daily · 2 sets × 10 reps × 10 sec",
+    freq:"Daily", time:"2 sets × 10 reps × 10 sec", etype:"Stabilization",
+    next:"Single-Leg Supine Bridge"
+  },
+  bridge_single: {
+    name:"Single-Leg Supine Bridge",
+    type:"stab", cat:"Bridges (Slide 109)",
+    purpose:"Improve activation and endurance of lumbar/pelvic stabilizing musculature in static position",
+    start:"ONE LEG FULLY EXTENDED on table, one knee bent with foot planted.",
+    procedure:"Generate trunk tension → press through BENT LEG → lift hips, even line knee to head. THIGHS PARALLEL. Hold. Return.",
+    errors:["Lumbar extension","Non-neutral pelvis","Non-neutral hip position","Breath holding"],
+    fitt:"Daily · 2 sets × 10 reps × 10 sec",
+    freq:"Daily", time:"2 sets × 10 reps × 10 sec", etype:"Stabilization",
+    next:"Double-Leg Bridge with Marching"
+  }
+};
+
+const ALL_KEYS = Object.keys(EX);
+const ALL_NAMES = ALL_KEYS.map(k=>EX[k].name);
+
+// ── PROGRESSION CHAINS ──
+const CHAINS = [
+  { q:"Put the DNF (deep neck flexor) cervical progression in order", steps:["Supine DNF Activation","Supine DNF with Limb Loading","Supine DNF with Head Lift"], hint:"Iso → Stabilization → more Stabilization" },
+  { q:"Put the Cervical Extensor progression in order", steps:["Quad Cerv. Extensor Activation","Quad Cerv. Ext. + Alt. UE Lifts","Prone Rows","Prone T's"], hint:"Iso → Stab → Stab → Stab" },
+  { q:"Put the Trunk Extensor (prone) progression in order", steps:["Swimmers","Supermans"], hint:"Opp arm/leg → ALL 4 limbs" },
+  { q:"Put the TrA isometric → dynamic progression in order", steps:["Supine TrA Activation","Deadbugs"], hint:"Iso (hourly) → Strengthening (3×/wk)" },
+  { q:"Put the Quadruped LE core progression in order", steps:["Quad Alternating LE Lifts","Birddogs"], hint:"One leg only → add opposite arm" },
+  { q:"Put the Bridge progression in order", steps:["Double-Leg Supine Bridge","Single-Leg Supine Bridge"], hint:"Both feet → one foot (one leg extended)" },
+];
+
+// ── RAPID FIRE QUESTIONS ──
+const RF_QS = [
+  { cat:"FITT", q:"FITT for Isometric exercises:", opts:["Daily · 2×10","3×/wk · 3×10","Hourly · 1×10×10s","Weekly · 5×5"], ans:2 },
+  { cat:"FITT", q:"FITT for Stabilization exercises:", opts:["Hourly · 1×10×10s","3×/wk · 3×10","Daily · 2×10","Monthly · 5×20"], ans:2 },
+  { cat:"FITT", q:"FITT for Strengthening exercises:", opts:["Daily · 2×10","Hourly · 10×10s","Weekly · 1×20","3×/wk · 3×10"], ans:3 },
+  { cat:"PROGRESSION", q:"1st progression from Supine DNF Activation:", opts:["Prone Rows","Supine DNF with Head Lift","Supine DNF with Limb Loading","Birddogs"], ans:2 },
+  { cat:"PROGRESSION", q:"1st progression from Quad Cerv. Extensor Activation:", opts:["Prone Rows","Prone T's","Swimmers","Quad Cerv. Ext. + Alt. UE Lifts"], ans:3 },
+  { cat:"PROGRESSION", q:"1st progression from Prone Rows:", opts:["Swimmers","Deadbugs","Prone T's","Birddogs"], ans:2 },
+  { cat:"PROGRESSION", q:"1st progression from Swimmers:", opts:["Deadbugs","Birddogs","Supermans","Double-Leg Bridge"], ans:2 },
+  { cat:"PROGRESSION", q:"1st progression from Supine TrA Activation:", opts:["Birddogs","Quad LE Lifts","Prone Rows","Deadbugs"], ans:3 },
+  { cat:"PROGRESSION", q:"1st progression from Quad Alt. LE Lifts:", opts:["Deadbugs","Supermans","Birddogs","Planks"], ans:2 },
+  { cat:"PROGRESSION", q:"1st progression from Double-Leg Bridge:", opts:["Deadbugs","Planks","Birddogs","Single-Leg Bridge"], ans:3 },
+  { cat:"KEY DETAIL", q:"Swimmers arms start position:", opts:["At sides","At 90° abduction","Overhead extended","Under shoulders"], ans:2 },
+  { cat:"KEY DETAIL", q:"Supermans arms start position:", opts:["Overhead extended","At 90° abduction","Hands under shoulders","AT SIDES"], ans:3 },
+  { cat:"KEY DETAIL", q:"Deadbugs starting position hips/knees:", opts:["Both extended","45/45","90/90","60/90"], ans:2 },
+  { cat:"KEY DETAIL", q:"Prone T's — arm position:", opts:["Hanging at sides","At 90° abduction, THUMBS UP","Overhead extended","Flexed at elbows"], ans:1 },
+  { cat:"KEY DETAIL", q:"Single-Leg Bridge — non-weight-bearing leg:", opts:["Lifted in air","FULLY EXTENDED on table","Crossed over other knee","At 90° flexion"], ans:1 },
+  { cat:"KEY DETAIL", q:"In Birddogs, what must be lifted SIMULTANEOUSLY:", opts:["Both legs","Both arms","One UE + CONTRALATERAL LE","Ipsilateral arm and leg"], ans:2 },
+  { cat:"COMMON ERROR", q:"Most common error in ALL bridge exercises:", opts:["Shoulder shrugging","LUMBAR EXTENSION (not neutral)","Head lifting off table","Excessive hip abduction"], ans:1 },
+  { cat:"COMMON ERROR", q:"What does TrA contraction feel like on palpation?", opts:["A bulge of muscle","Sharp pain","FLAT TENSION","A deep pulse"], ans:2 },
+  { cat:"COMMON ERROR", q:"Key error in Swimmers / Supermans:", opts:["Shoulder shrugging","Elbows bending","Failure to LIFT CHEST (it's a trunk exercise!)","Anterior pelvic tilt"], ans:2 },
+  { cat:"STRETCHES", q:"Upper Trap Stretch is nicknamed:", opts:["Smell your Armpit","Look at Ceiling","LISTEN TO ARMPIT","Double Chin"], ans:2 },
+  { cat:"STRETCHES", q:"Levator Scapula Stretch is nicknamed:", opts:["Listen to Armpit","SMELL YOUR ARMPIT","Double Chin","Side Bend"], ans:1 },
+  { cat:"STRETCHES", q:"Scalene Stretch — do THIS first before side bending:", opts:["Lateral flexion","Shoulder elevation","CERVICAL RETRACTION (chin tuck)","Cervical rotation"], ans:2 },
+  { cat:"STRETCHES", q:"In Child's Pose, what must happen FIRST:", opts:["Anterior pelvic tilt","Lateral flexion","Cervical retraction","POSTERIOR PELVIC TILT"], ans:3 },
+  { cat:"KEY DETAIL", q:"In Cat-Camel, 1 rep equals:", opts:["One cat position only","One camel position only","BOTH extension AND flexion","Three full cycles"], ans:2 },
+  { cat:"KEY DETAIL", q:"DKTC — hands should grasp:", opts:["Around the tibia","Around the ankles","AROUND POSTERIOR THIGHS","Behind the head"], ans:2 },
+];
+
+// ── FITT MATCHING DATA ──
+const FITT_PAIRS = [
+  { ex:"Supine DNF Activation", fitt:"Hourly · 1×10×10s" },
+  { ex:"Supine DNF Limb Loading", fitt:"Daily · 2×10" },
+  { ex:"Quad Cerv. Extensor Act.", fitt:"Hourly · 1×10×10s" },
+  { ex:"Quad Cerv. Ext. + UE Lifts", fitt:"Daily · 2×10" },
+  { ex:"Swimmers", fitt:"3×/wk · 3×10" },
+  { ex:"Supermans", fitt:"3×/wk · 3×10" },
+  { ex:"Supine TrA Activation", fitt:"Hourly · 1×10×10s" },
+  { ex:"Deadbugs", fitt:"3×/wk · 3×10" },
+  { ex:"Birddogs", fitt:"Daily · 2×10" },
+  { ex:"Double-Leg Bridge", fitt:"Daily · 2×10×10s" },
+  { ex:"Single-Leg Bridge", fitt:"Daily · 2×10×10s" },
+  { ex:"Prone Rows", fitt:"Daily · 2×10" },
+];
+
+// ── ERROR HUNTER SCENARIOS ──
+const ERROR_SCENARIOS = [
+  { ex:"Supine DNF Activation", scenario:"Your patient is supine doing the DNF activation. You notice their head is lifting 2 inches off the table each time they do the chin tuck.", errors:["Excessive SCM activation (head lifting = SCM, not DNF)","Loss of neutral cervical position","Using too much resistance","Performing too many reps"], ans:0, exp:"Head lifting off the table is the classic sign of SCM overactivation. The deep neck flexors should activate WITHOUT the head leaving the table." },
+  { ex:"Supermans", scenario:"Patient is prone doing Supermans. They're lifting their arms and legs but you notice their lower abdomen is the highest point — their chest is still on the table.", errors:["Trunk rotation occurring","Lumbar extension is too great","Failure to lift chest — this is a TRUNK exercise!","Breath holding"], ans:2, exp:"The CHEST must rise off the table. Swimmers and Supermans are TRUNK exercises, not arm or leg exercises. If the chest doesn't rise, the trunk extensors aren't doing the work." },
+  { ex:"Birddogs", scenario:"Patient is in quadruped doing Birddogs. When they extend the right arm and left leg, you see their left hip drop significantly lower than the right.", errors:["Failure to lift leg high enough","Excessive weight shift toward one side","Lumbar hyperextension","Holding breath"], ans:1, exp:"Excessive weight shift to one side is a key common error in Birddogs. The pelvis should stay level (neutral) throughout the movement." },
+  { ex:"Supine TrA Activation", scenario:"You palpate your patient's abdomen just distal to the ASIS during TrA activation. Instead of feeling flat tension, you feel a clear bulge pushing outward against your fingers.", errors:["TrA is activating correctly","Patient is activating the Internal Oblique (IO), not the TrA","Patient has abdominal pathology","Palpation position is wrong"], ans:1, exp:"BULGE = Internal Oblique (IO). FLAT TENSION = TrA. The goal is flat tension with minimal IO activation. If you feel a bulge, the patient is using the wrong muscle." },
+  { ex:"Deadbugs", scenario:"Patient is doing Deadbugs. As they extend one arm overhead and the contralateral leg down, you see their lower back arch up away from the table.", errors:["Insufficient hip flexion at start","Anterior pelvic tilt — loss of neutral spine","Shoulders are too high","Insufficient arm extension"], ans:1, exp:"The lower back arching = anterior pelvic tilt = loss of neutral spine. The lower back should stay in contact with the table throughout. This is the most common Deadbugs error." },
+  { ex:"Prone Rows", scenario:"Patient is doing Prone Rows. As they pull their elbows up, their elbows pass behind their hips — clearly going past parallel with the torso.", errors:["Insufficient elbow flexion","Shoulder hyperextension — elbows too far posteriorly","Not retracting cervical spine","Feet not planted"], ans:1, exp:"Shoulder hyperextension (elbows traveling too far posteriorly past the torso) is a key error in Prone Rows. The upper arm should reach just beyond parallel with the torso — not past the hips." },
+  { ex:"Double-Leg Supine Bridge", scenario:"Patient lifts into the bridge position. Their back is in a steep arch and their hips are the highest point — creating a peak rather than a straight line.", errors:["Hips not high enough","LUMBAR EXTENSION — not maintaining neutral spine","Knees collapsed inward","Arms not at sides"], ans:1, exp:"The bridge should create an EVEN LINE from knee to base of head. Going into lumbar extension (arching the back) is the key error — the spine should be neutral, not hyperextended." },
+  { ex:"Child's Pose", scenario:"Patient is in quadruped preparing for Child's Pose. They immediately push their hips back to their heels WITHOUT doing anything with their pelvis first.", errors:["Moving too fast","SKIPPING the posterior pelvic tilt — must tilt pelvis back first","Arms not reaching forward","Head not neutral"], ans:1, exp:"The POSTERIOR PELVIC TILT must happen FIRST before sitting back on heels. This is a critical step that patients skip. Without it, the stretch doesn't effectively target the lumbar spine." },
+];
+
+// ═══════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════
+let xp = 0, level = 1;
+let streak = 0;
+let currentMode = null;
+
+// RF state
+let rfQ = [], rfIdx = 0, rfScore = 0, rfTimer = null, rfTime = 15;
+// Chain state
+let chainIdx = 0, chainScore = 0, chainSlots = [], chainSelected = [];
+// FITT state
+let fittScore = 0, fittPairs = [], fittSelected = null, fittMatched = 0;
+// Error state
+let errorQ = [], errorIdx = 0, errorScore = 0;
+// Boss state
+let bossKeys = [], bossIdx = 0, bossProp = 0, bossCorrect = 0, bossTotal = 0;
+
+// ═══════════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════════
+function shuffle(a){return[...a].sort(()=>Math.random()-0.5)}
+function rand(a){return a[Math.floor(Math.random()*a.length)]}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');window.scrollTo(0,0)}
+
+function addXP(pts) {
+  xp += pts;
+  const threshold = level * 100;
+  if (xp >= threshold) { xp -= threshold; level++; showCombo('LEVEL UP! ⬆'); }
+  updateXPBar();
+}
+
+function updateXPBar() {
+  const threshold = level * 100;
+  document.getElementById('xp-fill').style.width = (xp / threshold * 100) + '%';
+  document.getElementById('xp-cur').textContent = xp;
+  document.getElementById('xp-next').textContent = threshold + ' XP';
+  document.getElementById('level-disp').textContent = level;
+}
+
+function flashFeedback(correct) {
+  const f = document.getElementById('flash');
+  const t = document.getElementById('flash-text');
+  t.textContent = correct ? 'CORRECT' : 'WRONG';
+  f.className = 'feedback-flash ' + (correct?'correct':'wrong') + ' show';
+  setTimeout(()=>f.classList.remove('show'), 400);
+}
+
+function showCombo(msg) {
+  const el = document.getElementById('combo-popup');
+  document.getElementById('combo-text').textContent = msg;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 1200);
+}
+
+function updateStreak(correct) {
+  if (correct) {
+    streak++;
+    if (streak >= 3) {
+      document.getElementById('streak-badge').style.display = 'block';
+      document.getElementById('streak-num').textContent = streak;
+      if (streak === 5) showCombo('5 STREAK 🔥');
+      if (streak === 10) showCombo('ON FIRE! 🔥🔥');
+    }
+  } else {
+    streak = 0;
+    document.getElementById('streak-badge').style.display = 'none';
+  }
+}
+
+function goHome() {
+  if (rfTimer) clearInterval(rfTimer);
+  streak = 0;
+  document.getElementById('streak-badge').style.display = 'none';
+  show('home');
+}
+
+function showResults(mode, correct, total, xpEarned, replayFn) {
+  const pct = total > 0 ? Math.round(correct/total*100) : 0;
+  const icons = pct>=90?'🏆':pct>=70?'⭐':pct>=50?'💪':'📚';
+  const grades = pct>=90?'EXCEPTIONAL':pct>=70?'SOLID WORK':pct>=50?'KEEP GRINDING':'STUDY MORE';
+  document.getElementById('res-icon').textContent = icons;
+  document.getElementById('res-score').textContent = correct+'/'+total;
+  document.getElementById('res-grade').textContent = grades + ' · ' + pct + '%';
+  document.getElementById('res-correct').textContent = correct;
+  document.getElementById('res-wrong').textContent = total-correct;
+  document.getElementById('res-acc').textContent = pct + '%';
+  document.getElementById('res-xp').textContent = '+' + xpEarned;
+  document.getElementById('res-replay').onclick = replayFn;
+  addXP(xpEarned);
+  show('results');
+}
+
+// ═══════════════════════════════════════════════════
+//  MODE 1: RAPID FIRE
+// ═══════════════════════════════════════════════════
+function startRapidFire() {
+  currentMode = 'rf';
+  rfQ = shuffle(RF_QS).slice(0, 20);
+  rfIdx = 0; rfScore = 0;
+  document.getElementById('rf-score').textContent = 0;
+  show('screen-rf');
+  buildRFDots();
+  showRFQuestion();
+}
+
+function buildRFDots() {
+  const d = document.getElementById('rf-dots');
+  d.innerHTML = rfQ.map((_,i)=>`<div class="pdot" id="dot-${i}"></div>`).join('');
+  document.getElementById('dot-0').classList.add('current');
+}
+
+function showRFQuestion() {
+  if (rfIdx >= rfQ.length) { endRapidFire(); return; }
+  const q = rfQ[rfIdx];
+  const letters = ['A','B','C','D'];
+  const shuffledOpts = shuffle(q.opts.map((o,j)=>({text:o,orig:j})));
+  const correctShuffled = shuffledOpts.findIndex(o=>o.orig===q.ans);
+
+  document.getElementById('rf-question-area').innerHTML = `
+    <div class="qbox">
+      <div class="q-category" style="color:var(--cyan)">${q.cat}</div>
+      <div class="q-text">${q.q}</div>
+    </div>
+    <div class="opts-grid">
+      ${shuffledOpts.map((o,j)=>`<button class="opt-btn" id="rfo-${j}" onclick="answerRF(${j},${correctShuffled})">
+        <span class="opt-letter">${letters[j]}</span>${o.text}
+      </button>`).join('')}
+    </div>
+    <div class="exp-box" id="rf-exp" style="display:none"></div>
+  `;
+  startTimer();
+}
+
+let timerInterval;
+function startTimer() {
+  rfTime = 15;
+  if (timerInterval) clearInterval(timerInterval);
+  updateTimerRing(15);
+  timerInterval = setInterval(()=>{
+    rfTime--;
+    updateTimerRing(rfTime);
+    if (rfTime <= 0) {
+      clearInterval(timerInterval);
+      timeoutRF();
+    }
+  }, 1000);
+}
+
+function updateTimerRing(t) {
+  const circ = 188;
+  const fg = document.getElementById('timer-fg');
+  const num = document.getElementById('timer-num');
+  if (!fg) return;
+  const offset = circ - (t/15)*circ;
+  fg.style.strokeDashoffset = offset;
+  fg.style.stroke = t>8?'var(--cyan)':t>4?'var(--yellow)':'var(--red)';
+  num.style.color = t>8?'var(--cyan)':t>4?'var(--yellow)':'var(--red)';
+  num.textContent = t;
+}
+
+function timeoutRF() {
+  // find correct and show it
+  for(let j=0;j<4;j++) {
+    const b = document.getElementById('rfo-'+j);
+    if (b) { b.disabled=true; }
+  }
+  flashFeedback(false); updateStreak(false);
+  updateDot(rfIdx, false);
+  const exp = document.getElementById('rf-exp');
+  exp.textContent = '⏱ Time! ' + (rfQ[rfIdx].exp || '');
+  exp.style.display = 'block';
+  const nb = document.createElement('button');
+  nb.className = 'next-btn'; nb.textContent = rfIdx<rfQ.length-1 ? 'NEXT →' : 'FINISH';
+  nb.onclick = ()=>{ rfIdx++; showRFQuestion(); };
+  document.getElementById('rf-question-area').appendChild(nb);
+}
+
+function answerRF(chosen, correct) {
+  clearInterval(timerInterval);
+  const isRight = chosen === correct;
+  const btns = document.querySelectorAll('.opt-btn');
+  btns.forEach(b => b.disabled = true);
+  btns[chosen].classList.add(isRight ? 'correct' : 'wrong');
+  if (!isRight) btns[correct].classList.add('reveal');
+  flashFeedback(isRight); updateStreak(isRight);
+  if (isRight) { rfScore++; document.getElementById('rf-score').textContent = rfScore; }
+  updateDot(rfIdx, isRight);
+
+  const nb = document.createElement('button');
+  nb.className = 'next-btn'; nb.textContent = rfIdx<rfQ.length-1 ? 'NEXT →' : 'FINISH';
+  nb.onclick = ()=>{ rfIdx++; showRFQuestion(); };
+  document.getElementById('rf-question-area').appendChild(nb);
+}
+
+function updateDot(i, correct) {
+  const d = document.getElementById('dot-'+i);
+  if(d) { d.classList.remove('current'); d.classList.add(correct?'done-right':'done-wrong'); }
+  const next = document.getElementById('dot-'+(i+1));
+  if(next) next.classList.add('current');
+}
+
+function endRapidFire() {
+  clearInterval(timerInterval);
+  showResults('rf', rfScore, rfQ.length, rfScore*5, startRapidFire);
+}
+
+// ═══════════════════════════════════════════════════
+//  MODE 2: CHAIN BUILDER
+// ═══════════════════════════════════════════════════
+let chainCurrent = null;
+function startChainBuilder() {
+  currentMode = 'chain';
+  chainIdx = 0; chainScore = 0;
+  document.getElementById('chain-score').textContent = 0;
+  show('screen-chain');
+  renderChain();
+}
+
+function renderChain() {
+  const shuffledChains = shuffle(CHAINS);
+  chainCurrent = shuffledChains[chainIdx % shuffledChains.length];
+  const chain = chainCurrent;
+  const allOptions = shuffle([...chain.steps, ...getDistractors(chain.steps)].slice(0, Math.min(chain.steps.length + 3, 7)));
+  chainSlots = new Array(chain.steps.length).fill(null);
+
+  document.getElementById('chain-body').innerHTML = `
+    <div style="font-family:'DM Mono',monospace;font-size:0.65rem;color:var(--muted);letter-spacing:2px;margin-bottom:12px">ROUND ${chainIdx+1} / 6</div>
+    <div class="chain-prompt">
+      <div class="chain-prompt-label">SORT INTO CORRECT ORDER</div>
+      <div class="chain-prompt-q">${chain.q}</div>
+      <div style="font-size:0.72rem;color:var(--muted);margin-top:6px;font-family:'DM Mono',monospace">💡 Hint: ${chain.hint}</div>
+    </div>
+    <div class="chain-slots" id="chain-slots">
+      ${chain.steps.map((_,i)=>`
+        <div class="chain-slot" id="cslot-${i}" onclick="removeFromSlot(${i})">
+          <span class="slot-num">${i+1}</span>
+          ${i>0?'<span class="slot-arrow">→</span>':''}
+          <span class="slot-text" id="cslot-text-${i}">Click an option below</span>
+        </div>`).join('')}
+    </div>
+    <div class="options-pool" id="chain-pool">
+      ${allOptions.map((o,i)=>`<div class="pool-item" id="cpool-${i}" onclick="selectFromPool('${o.replace(/'/g,"\\'")}',${i})">${o}</div>`).join('')}
+    </div>
+    <button class="check-btn" onclick="checkChain()">CHECK ORDER ✓</button>
+    <div id="chain-feedback" style="margin-top:12px"></div>
+  `;
+}
+
+function getDistractors(steps) {
+  return shuffle(ALL_NAMES.filter(n => !steps.includes(n))).slice(0, 3);
+}
+
+function selectFromPool(name, idx) {
+  const slotIdx = chainSlots.findIndex(s=>s===null);
+  if (slotIdx === -1) return;
+  chainSlots[slotIdx] = name;
+  document.getElementById('cslot-text-'+slotIdx).textContent = name;
+  document.getElementById('cslot-'+slotIdx).classList.add('filled');
+  document.getElementById('cpool-'+idx).classList.add('selected');
+  document.getElementById('cpool-'+idx).dataset.slotIdx = slotIdx;
+}
+
+function removeFromSlot(slotIdx) {
+  if (!chainSlots[slotIdx]) return;
+  const name = chainSlots[slotIdx];
+  chainSlots[slotIdx] = null;
+  document.getElementById('cslot-text-'+slotIdx).textContent = 'Click an option below';
+  document.getElementById('cslot-'+slotIdx).classList.remove('filled');
+  // re-enable pool item
+  document.querySelectorAll('.pool-item').forEach(p=>{
+    if (p.textContent.trim() === name && p.dataset.slotIdx == slotIdx) p.classList.remove('selected');
+  });
+}
+
+function checkChain() {
+  if (chainSlots.includes(null)) { document.getElementById('chain-feedback').innerHTML = `<div style="color:var(--yellow);font-size:0.82rem;font-family:'DM Mono',monospace">Fill all slots first!</div>`; return; }
+  const correct = chainCurrent.steps;
+  let allRight = true;
+  chainSlots.forEach((s,i)=>{
+    const slot = document.getElementById('cslot-'+i);
+    if (s === correct[i]) { slot.classList.add('correct-slot'); }
+    else { slot.classList.add('wrong-slot'); allRight = false; }
+  });
+
+  if (allRight) {
+    chainScore++; document.getElementById('chain-score').textContent = chainScore;
+    flashFeedback(true); updateStreak(true);
+    document.getElementById('chain-feedback').innerHTML = `<div style="color:var(--green);font-weight:700;font-size:0.9rem;margin-bottom:10px">✅ Perfect order!</div>`;
+  } else {
+    flashFeedback(false); updateStreak(false);
+    document.getElementById('chain-feedback').innerHTML = `<div style="color:var(--red);font-weight:700;font-size:0.9rem;margin-bottom:4px">❌ Not quite. Correct order:</div><div style="font-size:0.82rem;color:var(--muted)">${correct.map((s,i)=>`${i+1}. ${s}`).join('<br>')}</div>`;
+  }
+
+  const btn = document.createElement('button');
+  btn.className = 'next-btn';
+  btn.style.marginTop = '12px';
+  chainIdx++;
+  btn.textContent = chainIdx < 6 ? 'NEXT CHAIN →' : 'FINISH';
+  btn.onclick = chainIdx < 6 ? ()=>renderChain() : ()=>showResults('chain',chainScore,6,chainScore*8,startChainBuilder);
+  document.getElementById('chain-feedback').appendChild(btn);
+  document.querySelector('.check-btn').style.display = 'none';
+}
+
+// ═══════════════════════════════════════════════════
+//  MODE 3: FITT MATCHER
+// ═══════════════════════════════════════════════════
+let fittRound = 0, fittRoundScore = 0;
+function startFITTMatcher() {
+  currentMode = 'fitt';
+  fittScore = 0; fittRound = 0;
+  document.getElementById('fitt-score').textContent = 0;
+  show('screen-fitt');
+  renderFITTRound();
+}
+
+function renderFITTRound() {
+  // Pick 3 pairs per round
+  const pairs = shuffle(FITT_PAIRS).slice(0, 4);
+  const exercises = shuffle(pairs.map(p=>p.ex));
+  const fitts = shuffle(pairs.map(p=>p.fitt));
+  fittSelected = null; fittMatched = 0;
+  fittPairs = pairs;
+
+  document.getElementById('fitt-body').innerHTML = `
+    <div style="font-family:'DM Mono',monospace;font-size:0.65rem;color:var(--muted);letter-spacing:2px;margin-bottom:8px">ROUND ${fittRound+1} — MATCH EXERCISE TO FITT</div>
+    <div class="match-info">Tap an exercise, then tap its matching FITT principles</div>
+    <div id="fitt-exercises" style="margin-bottom:10px">
+      ${exercises.map((e,i)=>`<div class="match-card" id="fex-${i}" onclick="fittSelectEx('${e.replace(/'/g,"\\'")}',${i})">${e}</div>`).join('')}
+    </div>
+    <div style="font-family:'DM Mono',monospace;font-size:0.6rem;color:var(--muted);letter-spacing:2px;margin-bottom:6px;text-align:center">FITT PRINCIPLES</div>
+    <div id="fitt-fitts">
+      ${fitts.map((f,i)=>`<div class="match-card" id="fff-${i}" style="font-family:'DM Mono',monospace;font-size:0.75rem" onclick="fittSelectFitt('${f.replace(/'/g,"\\'")}',${i})">${f}</div>`).join('')}
+    </div>
+    <div id="fitt-feedback" style="margin-top:14px;font-size:0.83rem;font-family:'DM Mono',monospace"></div>
+    <div id="fitt-score-display" style="text-align:center;margin-top:8px;font-family:'DM Mono',monospace;font-size:0.75rem;color:var(--muted)">Matched: 0 / ${pairs.length}</div>
+  `;
+}
+
+let fittSelEx = null, fittSelIdx = null;
+function fittSelectEx(name, idx) {
+  document.querySelectorAll('#fitt-exercises .match-card').forEach(c=>{if(!c.classList.contains('matched'))c.classList.remove('selected')});
+  document.getElementById('fex-'+idx).classList.add('selected');
+  fittSelEx = name; fittSelIdx = idx;
+}
+
+function fittSelectFitt(fitt, fidx) {
+  if (!fittSelEx) return;
+  const correctPair = fittPairs.find(p=>p.ex===fittSelEx);
+  if (!correctPair) return;
+  if (correctPair.fitt === fitt) {
+    document.getElementById('fex-'+fittSelIdx).classList.remove('selected');
+    document.getElementById('fex-'+fittSelIdx).classList.add('matched');
+    document.getElementById('fff-'+fidx).classList.add('matched');
+    fittScore++; fittMatched++;
+    document.getElementById('fitt-score').textContent = fittScore;
+    document.getElementById('fitt-score-display').textContent = 'Matched: '+fittMatched+' / '+fittPairs.length;
+    flashFeedback(true); updateStreak(true);
+    fittSelEx = null; fittSelIdx = null;
+    if (fittMatched === fittPairs.length) {
+      fittRound++;
+      setTimeout(()=>{
+        if (fittRound < 3) renderFITTRound();
+        else showResults('fitt', fittScore, fittPairs.length*3, fittScore*4, startFITTMatcher);
+      }, 800);
+    }
+  } else {
+    document.getElementById('fex-'+fittSelIdx).classList.add('wrong-shake');
+    document.getElementById('fff-'+fidx).classList.add('wrong-shake');
+    flashFeedback(false); updateStreak(false);
+    setTimeout(()=>{
+      document.getElementById('fex-'+fittSelIdx)?.classList.remove('wrong-shake','selected');
+      document.getElementById('fff-'+fidx)?.classList.remove('wrong-shake');
+      fittSelEx = null; fittSelIdx = null;
+    }, 450);
+  }
+}
+
+// ═══════════════════════════════════════════════════
+//  MODE 4: ERROR HUNTER
+// ═══════════════════════════════════════════════════
+function startErrorHunter() {
+  currentMode = 'error';
+  errorQ = shuffle(ERROR_SCENARIOS);
+  errorIdx = 0; errorScore = 0;
+  document.getElementById('error-score').textContent = 0;
+  show('screen-error');
+  renderErrorQ();
+}
+
+function renderErrorQ() {
+  if (errorIdx >= errorQ.length) {
+    showResults('error', errorScore, errorQ.length, errorScore*6, startErrorHunter);
+    return;
+  }
+  const q = errorQ[errorIdx];
+  const shuffledErrors = shuffle(q.errors.map((e,i)=>({text:e,orig:i})));
+  const correctShuffled = shuffledErrors.findIndex(e=>e.orig===q.ans);
+  document.getElementById('error-body').innerHTML = `
+    <div style="font-family:'DM Mono',monospace;font-size:0.65rem;color:var(--muted);letter-spacing:2px;margin-bottom:10px">Q ${errorIdx+1} / ${errorQ.length} — IDENTIFY THE ERROR</div>
+    <div class="error-scenario">
+      <div class="error-ex-name">${q.ex}</div>
+      <div class="error-scenario-text">"${q.scenario}"</div>
+      <div style="font-size:0.82rem;font-weight:700;color:var(--orange);margin-bottom:10px">What is the error being made?</div>
+      <div class="error-choices">
+        ${shuffledErrors.map((e,i)=>`<button class="error-opt" id="eopt-${i}" onclick="answerError(${i},${correctShuffled})">${e.text}</button>`).join('')}
+      </div>
+      <div class="exp-box" id="error-exp" style="display:none"></div>
+    </div>
+  `;
+}
+
+function answerError(chosen, correct) {
+  const btns = document.querySelectorAll('.error-opt');
+  btns.forEach(b=>b.disabled=true);
+  const isRight = chosen === correct;
+  btns[chosen].classList.add(isRight?'correct':'wrong');
+  if (!isRight) btns[correct].classList.add('reveal');
+  flashFeedback(isRight); updateStreak(isRight);
+  if (isRight) { errorScore++; document.getElementById('error-score').textContent = errorScore; }
+  const exp = document.getElementById('error-exp');
+  exp.innerHTML = `<strong style="color:${isRight?'var(--green)':'var(--red)'}">${isRight?'✅ Correct!':'❌ Wrong.'}</strong> ${errorQ[errorIdx].exp}`;
+  exp.style.display = 'block';
+  const nb = document.createElement('button');
+  nb.className = 'next-btn'; nb.style.marginTop='12px';
+  nb.textContent = errorIdx < errorQ.length-1 ? 'NEXT →' : 'FINISH';
+  nb.onclick = ()=>{ errorIdx++; renderErrorQ(); };
+  document.getElementById('error-body').appendChild(nb);
+}
+
+// ═══════════════════════════════════════════════════
+//  MODE 5: BOSS MODE — FULL DRILL
+// ═══════════════════════════════════════════════════
+const BOSS_PROPS = [
+  { key:'purpose', label:'What is the PURPOSE of this exercise?', hint: k=>EX[k].purpose },
+  { key:'start', label:'Describe the STARTING POSITION.', hint: k=>EX[k].start },
+  { key:'procedure', label:'Describe the PROCEDURE step by step.', hint: k=>EX[k].procedure },
+  { key:'errors', label:'Name the COMMON ERRORS.', hint: k=>EX[k].errors.join(' · ') },
+  { key:'fitt', label:'State the FITT PRINCIPLES in full.', hint: k=>EX[k].fitt },
+  { key:'next', label:'What does this exercise PROGRESS to?', hint: k=>EX[k].next },
+];
+
+function startBossMode() {
+  currentMode = 'boss';
+  bossKeys = shuffle(ALL_KEYS);
+  bossIdx = 0; bossProp = 0; bossCorrect = 0;
+  bossTotal = bossKeys.length * BOSS_PROPS.length;
+  document.getElementById('boss-score').textContent = 0;
+  document.getElementById('boss-total').textContent = bossTotal;
+  show('screen-boss');
+  renderBoss();
+}
+
+function renderBoss() {
+  if (bossIdx >= bossKeys.length) {
+    showResults('boss', bossCorrect, bossTotal, bossCorrect*3, startBossMode);
+    return;
+  }
+  const key = bossKeys[bossIdx];
+  const ex = EX[key];
+  const prop = BOSS_PROPS[bossProp];
+  const progress = bossIdx * BOSS_PROPS.length + bossProp + 1;
+
+  document.getElementById('boss-body').innerHTML = `
+    <div style="font-family:'DM Mono',monospace;font-size:0.62rem;color:var(--muted);letter-spacing:2px;margin-bottom:6px">EXERCISE ${bossIdx+1}/${bossKeys.length} · STEP ${bossProp+1}/${BOSS_PROPS.length} · TOTAL ${progress}/${bossTotal}</div>
+    <div class="drill-card">
+      <div class="drill-stage">${ex.type==='iso'?'🟣 ISOMETRIC':ex.type==='stab'?'🟢 STABILIZATION':ex.type==='str'?'🔴 STRENGTHENING':ex.type==='rom'?'🔵 ROM':'🟠 STRETCH'} · ${ex.cat}</div>
+      <div class="drill-ex">${ex.name}</div>
+      <div class="drill-prompt">${prop.label}</div>
+      <button class="drill-reveal-btn" onclick="revealBoss('${key}',${bossKeys.indexOf(key)})">👁 SHOW ANSWER</button>
+      <div class="drill-answer" id="boss-answer"></div>
+      <div class="drill-self-btns" id="boss-self" style="display:none">
+        <button class="drill-self-btn got-it" onclick="bossMark(true)">✅ GOT IT</button>
+        <button class="drill-self-btn missed" onclick="bossMark(false)">❌ MISSED IT</button>
+      </div>
+    </div>
+    <div style="background:var(--panel);border-radius:10px;padding:12px;font-size:0.78rem;color:var(--muted);font-family:'DM Mono',monospace;line-height:1.6">
+      Say the answer OUT LOUD first, then reveal to check yourself.
+    </div>
+  `;
+}
+
+function revealBoss(key, idx) {
+  const prop = BOSS_PROPS[bossProp];
+  const answer = prop.hint(key);
+  const el = document.getElementById('boss-answer');
+  el.innerHTML = typeof answer === 'object' ? answer.map(e=>`• ${e}`).join('<br>') : answer;
+  el.style.display = 'block';
+  document.getElementById('boss-self').style.display = 'grid';
+  document.querySelector('.drill-reveal-btn').style.display = 'none';
+}
+
+function bossMark(correct) {
+  if (correct) { bossCorrect++; }
+  flashFeedback(correct); updateStreak(correct);
+  document.getElementById('boss-score').textContent = bossCorrect;
+  bossProp++;
+  if (bossProp >= BOSS_PROPS.length) { bossProp = 0; bossIdx++; }
+  renderBoss();
+}
+
+// Init
+updateXPBar();
+</script>
+</body>
+</html>
